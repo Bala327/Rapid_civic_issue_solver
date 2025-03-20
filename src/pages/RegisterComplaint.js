@@ -1,143 +1,215 @@
 import React, { useState } from "react";
+import axios from "axios";
 import { auth } from "../firebase";
 import { RecaptchaVerifier, signInWithPhoneNumber, PhoneAuthProvider, signInWithCredential } from "firebase/auth";
-import axios from "axios";
 
 const RegisterComplaint = () => {
-  const [phone, setPhone] = useState("");
-  const [otp, setOtp] = useState("");
-  const [verificationId, setVerificationId] = useState("");
-  const [verified, setVerified] = useState(false);
-  const [complaint, setComplaint] = useState({
-    name: "",
-    type: "",
-    privacy: "public",
-    description: "",
-    media: null,
-  });
+    const [phone, setPhone] = useState("");
+    const [otp, setOtp] = useState("");
+    const [verificationId, setVerificationId] = useState("");
+    const [isVerified, setIsVerified] = useState(false);
+    const [complaint, setComplaint] = useState({ name: "", type: "", privacy: "", description: "" });
+    const [file, setFile] = useState(null); // ✅ File upload state
+    const [complaintId, setComplaintId] = useState(null);
+    const [error, setError] = useState(null);
 
-  // ✅ Setup reCAPTCHA
-  const setupRecaptcha = () => {
-    if (!window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, "recaptcha-container", {
-        size: "invisible",
-        callback: () => console.log("reCAPTCHA verified!"),
-        "expired-callback": () => console.log("reCAPTCHA expired. Refresh the page."),
-      });
-    }
-  };
+    // ✅ Complaint Type Options
+    const complaintTypes = [
+        "Garbage Issue",
+        "Street Light Not Working",
+        "Water Supply Problem",
+        "Potholes on Road",
+        "Illegal Construction",
+        "Drainage Blockage",
+        "Noise Pollution",
+        "Other"
+    ];
 
-  // ✅ Send OTP
-  const sendOtp = async () => {
-    if (!phone.startsWith("+")) {
-      alert("Enter phone number with country code (e.g., +91XXXXXXXXXX)");
-      return;
-    }
-
-    setupRecaptcha();
-    const appVerifier = window.recaptchaVerifier;
-
-    try {
-      const confirmation = await signInWithPhoneNumber(auth, phone, appVerifier);
-      setVerificationId(confirmation.verificationId);
-      alert("OTP Sent Successfully!");
-    } catch (error) {
-      console.error("Error sending OTP:", error);
-      alert("Failed to send OTP. Check the phone number and Firebase setup.");
-    }
-  };
-
-  // ✅ Verify OTP
-  const verifyOtp = async () => {
-    if (!otp) {
-      alert("Please enter the OTP sent to your phone.");
-      return;
-    }
-
-    try {
-      if (!verificationId) {
-        alert("Session expired. Request a new OTP.");
-        return;
-      }
-
-      const credential = PhoneAuthProvider.credential(verificationId, otp);
-      await signInWithCredential(auth, credential);
-      setVerified(true);
-      alert("Phone Number Verified Successfully!");
-    } catch (error) {
-      console.error("OTP Verification Failed:", error);
-      alert("Invalid OTP. Please enter the correct OTP.");
-    }
-  };
-
-  // ✅ AI Categorization Function (Mock Function for Now)
-  const categorizeComplaint = (description) => {
-    if (description.toLowerCase().includes("road")) return "Road Damage";
-    if (description.toLowerCase().includes("garbage")) return "Garbage Collection";
-    if (description.toLowerCase().includes("water")) return "Water Supply Issue";
-    if (description.toLowerCase().includes("illegal")) return "Illegal Activity";
-    return "General Complaint";
-  };
-
-  // ✅ Submit Complaint
- 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    const formData = {
-        name: complaint.name,
-        phone: phone,
-        type: complaint.type,
-        privacy: complaint.privacy,
-        description: complaint.description,
+    // ✅ Handle File Upload
+    const handleFileChange = (e) => {
+        setFile(e.target.files[0]);
     };
 
-    try {
-        const response = await axios.post("http://localhost:8080/api/complaints", formData);
-        console.log("Complaint submitted successfully:", response.data); // ✅ Debugging
-        alert(`Complaint Submitted Successfully! Your Complaint ID is: ${response.data.complaintId}`);
-    } catch (error) {
-        console.error("Error submitting complaint:", error.response ? error.response.data : error.message); // ✅ Debugging
-        alert("Failed to submit complaint. Check console for details.");
-    }
-};
+    // ✅ Setup reCAPTCHA (Ensures only one instance)
+    const setupRecaptcha = () => {
+        if (!window.recaptchaVerifier) {
+            window.recaptchaVerifier = new RecaptchaVerifier(auth, "recaptcha-container", {
+                size: "invisible",
+                callback: () => sendOtp(),
+                "expired-callback": () => {
+                    alert("Recaptcha expired. Please try again.");
+                    window.recaptchaVerifier = null;
+                }
+            });
+        }
+    };
 
-  return (
-    <div className="p-6 bg-white max-w-lg mx-auto rounded-lg shadow-md">
-      <h2 className="text-xl font-bold">Register Complaint</h2>
+    // ✅ Send OTP to User's Phone
+    const sendOtp = async () => {
+        if (!phone.startsWith("+")) {
+            alert("Enter phone number with country code (e.g., +91XXXXXXXXXX)");
+            return;
+        }
 
-      {!verified ? (
-        <>
-          {/* Phone Number Input */}
-          <input type="text" placeholder="Enter Phone Number (e.g., +91XXXXXXXXXX)" className="border p-2 w-full" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <button onClick={sendOtp} className="bg-blue-500 text-white px-4 py-2 mt-2">Send OTP</button>
-          <div id="recaptcha-container"></div>
-          <input type="text" placeholder="Enter OTP" className="border p-2 w-full mt-2" value={otp} onChange={(e) => setOtp(e.target.value)} />
-          <button onClick={verifyOtp} className="bg-green-500 text-white px-4 py-2 mt-2">Verify OTP</button>
-        </>
-      ) : (
-        <form onSubmit={handleSubmit}>
-          {/* Name */}
-          <input type="text" placeholder="Full Name" className="border p-2 w-full mt-2" onChange={(e) => setComplaint({ ...complaint, name: e.target.value })} />
+        setupRecaptcha();
+        const appVerifier = window.recaptchaVerifier;
 
-          {/* Complaint Description */}
-          <textarea placeholder="Describe the issue" className="border p-2 w-full mt-2" onChange={(e) => setComplaint({ ...complaint, description: e.target.value })}></textarea>
+        try {
+            const confirmation = await signInWithPhoneNumber(auth, phone, appVerifier);
+            setVerificationId(confirmation.verificationId);
+            console.log("OTP Sent Successfully! Verification ID:", confirmation.verificationId);
+            alert("OTP Sent Successfully!");
+        } catch (error) {
+            console.error("Error sending OTP:", error);
+            alert("Failed to send OTP. Check phone number & Firebase setup.");
+        }
+    };
 
-          {/* Privacy Selection */}
-          <select className="border p-2 w-full mt-2" onChange={(e) => setComplaint({ ...complaint, privacy: e.target.value })}>
-            <option value="public">Public Complaint</option>
-            <option value="private">Private Complaint</option>
-          </select>
+    // ✅ Verify OTP
+    const verifyOtp = async () => {
+        if (!otp || !verificationId) {
+            alert("Please enter the OTP sent to your phone.");
+            return;
+        }
 
-          {/* Upload Photo/Video */}
-          <input type="file" className="border p-2 w-full mt-2" onChange={(e) => setComplaint({ ...complaint, media: e.target.files[0] })} />
+        try {
+            const credential = PhoneAuthProvider.credential(verificationId, otp);
+            await signInWithCredential(auth, credential);
+            setIsVerified(true);
+            alert("Phone Number Verified Successfully!");
+        } catch (error) {
+            console.error("OTP Verification Failed:", error);
+            alert("Invalid OTP. Try again or request a new OTP.");
+        }
+    };
 
-          {/* Submit Complaint */}
-          <button type="submit" className="bg-red-500 text-white px-4 py-2 mt-2">Submit Complaint</button>
-        </form>
-      )}
-    </div>
-  );
+    // ✅ Submit Complaint
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (!isVerified) {
+            alert("Please verify your phone number before submitting the complaint.");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("name", complaint.name);
+        formData.append("phone", phone);
+        formData.append("type", complaint.type);
+        formData.append("privacy", complaint.privacy);
+        formData.append("description", complaint.description);
+        if (file) {
+            formData.append("file", file);
+        }
+
+        try {
+            const response = await axios.post("http://localhost:8080/api/complaints", formData, {
+                headers: { "Content-Type": "multipart/form-data" }
+            });
+
+            setComplaintId(response.data.complaintId);
+            setError(null);
+        } catch (error) {
+            console.error("Error submitting complaint:", error.response ? error.response.data : error.message);
+            setError("Failed to submit complaint. Please try again.");
+        }
+    };
+
+    return (
+        <div className="p-6 bg-white max-w-lg mx-auto rounded-lg shadow-md mt-10">
+            <h2 className="text-xl font-bold">Register a Complaint</h2>
+
+            {/* ✅ Phone Verification */}
+            {!isVerified && (
+                <>
+                    <input
+                        type="text"
+                        placeholder="Enter Phone Number (with +91)"
+                        className="border p-2 w-full mt-2"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        required
+                    />
+                    <button onClick={sendOtp} className="bg-blue-500 text-white px-4 py-2 mt-2 w-full">Send OTP</button>
+                    <input
+                        type="text"
+                        placeholder="Enter OTP"
+                        className="border p-2 w-full mt-2"
+                        value={otp}
+                        onChange={(e) => setOtp(e.target.value)}
+                    />
+                    <button onClick={verifyOtp} className="bg-green-500 text-white px-4 py-2 mt-2 w-full">Verify OTP</button>
+                    <div id="recaptcha-container"></div>
+                </>
+            )}
+
+            {/* ✅ Complaint Form (Visible Only After Phone Verification) */}
+            {isVerified && (
+                <form onSubmit={handleSubmit} encType="multipart/form-data">
+                    <input
+                        type="text"
+                        placeholder="Full Name"
+                        className="border p-2 w-full mt-2"
+                        value={complaint.name}
+                        onChange={(e) => setComplaint({ ...complaint, name: e.target.value })}
+                        required
+                    />
+
+                    {/* ✅ Complaint Type Dropdown */}
+                    <select
+                        className="border p-2 w-full mt-2"
+                        value={complaint.type}
+                        onChange={(e) => setComplaint({ ...complaint, type: e.target.value })}
+                        required
+                    >
+                        <option value="">Select Complaint Type</option>
+                        {complaintTypes.map((type, index) => (
+                            <option key={index} value={type}>{type}</option>
+                        ))}
+                    </select>
+
+                    <select
+                        className="border p-2 w-full mt-2"
+                        value={complaint.privacy}
+                        onChange={(e) => setComplaint({ ...complaint, privacy: e.target.value })}
+                        required
+                    >
+                        <option value="">Select Privacy</option>
+                        <option value="Public">Public</option>
+                        <option value="Private">Private</option>
+                    </select>
+
+                    <textarea
+                        placeholder="Describe the issue"
+                        className="border p-2 w-full mt-2"
+                        value={complaint.description}
+                        onChange={(e) => setComplaint({ ...complaint, description: e.target.value })}
+                        required
+                    ></textarea>
+
+                    {/* ✅ Upload Photo/Video */}
+                    <input
+                        type="file"
+                        className="border p-2 w-full mt-2"
+                        accept="image/*,video/*"
+                        onChange={handleFileChange}
+                    />
+
+                    <button type="submit" className="bg-red-500 text-white px-4 py-2 mt-2 w-full">Submit Complaint</button>
+                </form>
+            )}
+
+            {/* ✅ Show Complaint ID Below Form */}
+            {complaintId && (
+                <div className="mt-4 p-4 border rounded bg-green-100 text-green-800">
+                    <p><strong>Complaint Submitted Successfully!</strong></p>
+                    <p>Your Complaint ID: <span className="font-bold">{complaintId}</span></p>
+                </div>
+            )}
+
+            {/* ✅ Error Message */}
+            {error && <div className="mt-4 p-4 border rounded bg-red-100 text-red-800">{error}</div>}
+        </div>
+    );
 };
 
 export default RegisterComplaint;

@@ -1,7 +1,6 @@
 package com.example.Rapid_civic_issue_solver.services;
 
 import org.springframework.stereotype.Service;
-
 import com.example.Rapid_civic_issue_solver.models.Complaint;
 import com.example.Rapid_civic_issue_solver.repositories.ComplaintRepository;
 
@@ -14,7 +13,7 @@ public class ComplaintService {
         this.repository = repository;
     }
 
-    // ✅ AI Categorization (Mock for now)
+    // AI Categorization (Mock for now)
     public String categorizeComplaint(String description) {
         if (description.toLowerCase().contains("road")) return "Road Department";
         if (description.toLowerCase().contains("garbage")) return "Sanitation";
@@ -22,10 +21,9 @@ public class ComplaintService {
         return "General";
     }
 
-    // ✅ Save Complaint with AI Categorization
     public Complaint saveComplaint(Complaint complaint) {
         String department = categorizeComplaint(complaint.getDescription());
-        complaint.setDepartment(department);  // ✅ Now it works!
+        complaint.setDepartment(department);  // ✅ Now works without error!
         return repository.save(complaint);
     }
 }
