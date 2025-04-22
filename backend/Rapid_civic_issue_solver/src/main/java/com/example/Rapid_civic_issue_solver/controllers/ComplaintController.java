@@ -3,6 +3,7 @@ package com.example.Rapid_civic_issue_solver.controllers;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;  // ✅ Make sure this import is correct!
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.http.ResponseEntity;
@@ -90,6 +91,12 @@ public class ComplaintController {
             return ResponseEntity.status(404).body("{\"error\": \"Complaint not found\"}");
         }
     }
+     // ✅ Fetch Complaints by Department (Fix for "No Complaints Available" issue)
+     @GetMapping("/department/{departmentName}")
+     public ResponseEntity<List<Complaint>> getComplaintsByDepartment(@PathVariable String departmentName) {
+         List<Complaint> complaints = complaintRepository.findByDepartment(departmentName);
+         return complaints.isEmpty() ? ResponseEntity.noContent().build() : ResponseEntity.ok(complaints);
+     }
     
 
 }

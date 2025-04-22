@@ -9,5 +9,6 @@ import com.example.Rapid_civic_issue_solver.models.Complaint;
 
 @Repository
 public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
-    List<Complaint> findByType(String type);  // ✅ Fetch complaints by department type
+    List<Complaint> findByDepartment(String department);
 }
+

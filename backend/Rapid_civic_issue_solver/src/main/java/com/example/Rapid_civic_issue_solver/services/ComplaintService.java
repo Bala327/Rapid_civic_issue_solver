@@ -1,6 +1,7 @@
 package com.example.Rapid_civic_issue_solver.services;
 
 import org.springframework.stereotype.Service;
+
 import com.example.Rapid_civic_issue_solver.models.Complaint;
 import com.example.Rapid_civic_issue_solver.repositories.ComplaintRepository;
 
